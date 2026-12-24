@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Vale of Echoes</title><style>body{margin:0;background:#0b1020;color:#fff;font-family:sans-serif}canvas{display:block;margin:auto;background:#87b56b}#hud{position:fixed;top:10px;left:10px;background:#0008;padding:10px;border-radius:8px}</style></head><body><div id=hud>Vale of Echoes — WASD move, E talk/collect, Shift sprint<br><span id=info></span></div><canvas id=c width=960 height=600></canvas><script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');let keys={},cam={x:0,y:0},p={x:400,y:300,hp:100,gold:0,quest:0},t=0;
+const trees=[],rocks=[],npcs=[{x:500,y:320,name:'Mira',line:'Collect 5 echo shards!'},{x:1200,y:800,name:'Old Finn',line:'The lake hides a chest.'}],shards=[],mobs=[];
+for(let i=0;i<300;i++)trees.push({x:Math.random()*2400,y:Math.random()*1600});
+for(let i=0;i<120;i++)rocks.push({x:Math.random()*2400,y:Math.random()*1600});
+for(let i=0;i<12;i++)shards.push({x:200+Math.random()*2000,y:200+Math.random()*1200,got:false});
+for(let i=0;i<10;i++)mobs.push({x:Math.random()*2400,y:Math.random()*1600,hp:30});
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+function loop(){t++;let sp=keys.shift?5:3;if(keys.w)p.y-=sp;if(keys.s)p.y+=sp;if(keys.a)p.x-=sp;if(keys.d)p.x+=sp;p.x=Math.max(0,Math.min(2400,p.x));p.y=Math.max(0,Math.min(1600,p.y));cam.x=p.x-480;cam.y=p.y-300;
+x.fillStyle='#87b56b';x.fillRect(0,0,960,600);x.fillStyle='#4a90d9';x.beginPath();x.ellipse(1500-cam.x,900-cam.y,320,180,0,0,7);x.fill();
+x.fillStyle='#c2b280';x.fillRect(0,780-cam.y,2400,60);
+for(const tr of trees){x.fillStyle='#5a3a1a';x.fillRect(tr.x-cam.x-3,tr.y-cam.y,6,20);x.fillStyle='#2d6a2d';x.beginPath();x.arc(tr.x-cam.x,tr.y-cam.y-10,18,0,7);x.fill();}
+for(const r of rocks){x.fillStyle='#888';x.beginPath();x.arc(r.x-cam.x,r.y-cam.y,12,0,7);x.fill();}
+for(const s of shards)if(!s.got){x.fillStyle='#ffe066';x.save();x.translate(s.x-cam.x,s.y-cam.y);x.rotate(t/20);x.fillRect(-7,-7,14,14);x.restore();if(Math.hypot(p.x-s.x,p.y-s.y)<30&&keys.e){s.got=true;p.gold+=10;p.quest++;}}
+for(const n of npcs){x.fillStyle='#ffcc99';x.beginPath();x.arc(n.x-cam.x,n.y-cam.y,14,0,7);x.fill();x.fillStyle='#fff';x.fillText(n.name,n.x-cam.x-15,n.y-cam.y-20);if(Math.hypot(p.x-n.x,p.y-n.y)<50)x.fillText(n.line,n.x-cam.x-60,n.y-cam.y+35);}
+for(const m of mobs){m.x+=Math.sin(t/50+m.y)*.6;m.y+=Math.cos(t/60+m.x)*.6;x.fillStyle='#a33';x.beginPath();x.arc(m.x-cam.x,m.y-cam.y,13,0,7);x.fill();}
+x.fillStyle='#2244aa';x.beginPath();x.arc(480,300,16,0,7);x.fill();x.fillStyle='#ffcc99';x.beginPath();x.arc(480,288,9,0,7);x.fill();
+document.getElementById('info').textContent=`HP ${p.hp} Gold ${p.gold} Shards ${p.quest}/5 Pos ${Math.round(p.x)},${Math.round(p.y)}`+(p.quest>=5?' — Quest complete!':'');
+requestAnimationFrame(loop);}loop();
+</script></body></html>
