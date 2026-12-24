@@ -1,20 +1,229 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Vale of Echoes</title><style>body{margin:0;background:#0b1020;color:#fff;font-family:sans-serif}canvas{display:block;margin:auto;background:#87b56b}#hud{position:fixed;top:10px;left:10px;background:#0008;padding:10px;border-radius:8px}</style></head><body><div id=hud>Vale of Echoes — WASD move, E talk/collect, Shift sprint<br><span id=info></span></div><canvas id=c width=960 height=600></canvas><script>
-const cv=document.getElementById('c'),x=cv.getContext('2d');let keys={},cam={x:0,y:0},p={x:400,y:300,hp:100,gold:0,quest:0},t=0;
-const trees=[],rocks=[],npcs=[{x:500,y:320,name:'Mira',line:'Collect 5 echo shards!'},{x:1200,y:800,name:'Old Finn',line:'The lake hides a chest.'}],shards=[],mobs=[];
-for(let i=0;i<300;i++)trees.push({x:Math.random()*2400,y:Math.random()*1600});
-for(let i=0;i<120;i++)rocks.push({x:Math.random()*2400,y:Math.random()*1600});
-for(let i=0;i<12;i++)shards.push({x:200+Math.random()*2000,y:200+Math.random()*1200,got:false});
-for(let i=0;i<10;i++)mobs.push({x:Math.random()*2400,y:Math.random()*1600,hp:30});
-addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
-function loop(){t++;let sp=keys.shift?5:3;if(keys.w)p.y-=sp;if(keys.s)p.y+=sp;if(keys.a)p.x-=sp;if(keys.d)p.x+=sp;p.x=Math.max(0,Math.min(2400,p.x));p.y=Math.max(0,Math.min(1600,p.y));cam.x=p.x-480;cam.y=p.y-300;
-x.fillStyle='#87b56b';x.fillRect(0,0,960,600);x.fillStyle='#4a90d9';x.beginPath();x.ellipse(1500-cam.x,900-cam.y,320,180,0,0,7);x.fill();
-x.fillStyle='#c2b280';x.fillRect(0,780-cam.y,2400,60);
-for(const tr of trees){x.fillStyle='#5a3a1a';x.fillRect(tr.x-cam.x-3,tr.y-cam.y,6,20);x.fillStyle='#2d6a2d';x.beginPath();x.arc(tr.x-cam.x,tr.y-cam.y-10,18,0,7);x.fill();}
-for(const r of rocks){x.fillStyle='#888';x.beginPath();x.arc(r.x-cam.x,r.y-cam.y,12,0,7);x.fill();}
-for(const s of shards)if(!s.got){x.fillStyle='#ffe066';x.save();x.translate(s.x-cam.x,s.y-cam.y);x.rotate(t/20);x.fillRect(-7,-7,14,14);x.restore();if(Math.hypot(p.x-s.x,p.y-s.y)<30&&keys.e){s.got=true;p.gold+=10;p.quest++;}}
-for(const n of npcs){x.fillStyle='#ffcc99';x.beginPath();x.arc(n.x-cam.x,n.y-cam.y,14,0,7);x.fill();x.fillStyle='#fff';x.fillText(n.name,n.x-cam.x-15,n.y-cam.y-20);if(Math.hypot(p.x-n.x,p.y-n.y)<50)x.fillText(n.line,n.x-cam.x-60,n.y-cam.y+35);}
-for(const m of mobs){m.x+=Math.sin(t/50+m.y)*.6;m.y+=Math.cos(t/60+m.x)*.6;x.fillStyle='#a33';x.beginPath();x.arc(m.x-cam.x,m.y-cam.y,13,0,7);x.fill();}
-x.fillStyle='#2244aa';x.beginPath();x.arc(480,300,16,0,7);x.fill();x.fillStyle='#ffcc99';x.beginPath();x.arc(480,288,9,0,7);x.fill();
-document.getElementById('info').textContent=`HP ${p.hp} Gold ${p.gold} Shards ${p.quest}/5 Pos ${Math.round(p.x)},${Math.round(p.y)}`+(p.quest>=5?' — Quest complete!':'');
-requestAnimationFrame(loop);}loop();
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vale of Echoes</title>
+<style>
+ body{margin:0;background:#0b1020;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+ canvas{display:block;margin:auto;background:#87b56b;max-width:100vw;max-height:100vh}
+ #hud{position:fixed;top:10px;left:10px;background:#000a;padding:10px 12px;border-radius:10px;line-height:1.45;pointer-events:none}
+ #quest{color:#ffe066;font-weight:600}
+ #msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:10px;max-width:86vw;text-align:center;pointer-events:none}
+</style></head><body>
+<div id="hud"><b>Vale of Echoes</b> — WASD/arrows move · Shift sprint · E talk/collect/open · P pause · R restart<br>
+<span id="info"></span><br><span id="quest"></span></div>
+<div id="msg">Press Enter or click to begin</div>
+<canvas id="c" width="960" height="600"></canvas>
+<script>
+'use strict';
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const info=document.getElementById('info'),questEl=document.getElementById('quest'),msgEl=document.getElementById('msg');
+const W=2400,H=1600;
+// Deterministic world: same vale every run, so hints and screenshots stay true.
+let seed=20261224;
+function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+function rr(a,b){return a+rnd()*(b-a);}
+const trees=[],rocks=[],flowers=[],houses=[
+ {x:420,y:240,c:'#b5651d'},{x:560,y:210,c:'#8b4513'},{x:470,y:400,c:'#a0522d'},{x:640,y:380,c:'#b5651d'}];
+for(let i=0;i<340;i++)trees.push({x:rr(30,W-30),y:rr(30,H-30),s:rr(.7,1.4)});
+for(let i=0;i<120;i++)rocks.push({x:rr(20,W-20),y:rr(20,H-20),s:rr(.6,1.6)});
+for(let i=0;i<260;i++)flowers.push({x:rr(10,W-10),y:rr(10,H-10),c:['#fff','#ffd1dc','#ffe066','#c39bd3'][i%4]});
+const npcs=[
+ {x:500,y:320,name:'Mira',lines:['The echo shards scattered when the bell cracked.','Bring me 5 shards and I will point you to the lake chest.','You can hear a shard hum when you are close. Follow the gold arrow.']},
+ {x:1200,y:800,name:'Old Finn',lines:['The lake hides a chest, east shore, under the reeds.','Red wisps guard the deep woods. Sprint past them.','At night the shards glow brighter.']},
+ {x:1850,y:350,name:'Sella',lines:['I mapped the vale: village west, lake south-east, pines north.','The minimap marks shards you have already seen.','Twelve shards in all. The last ones hide far from the path.']},
+ {x:900,y:1250,name:'Bram',lines:['Mind the river crossing — the current slows you.','Gold is just for bragging. Shards are what matter.','Press P if you need a breather. The vale will wait.']}];
+const shardSpots=[[700,520],[980,300],[1350,560],[1700,760],[2050,420],[2200,1100],
+ [1900,1350],[1450,1250],[1050,1050],[620,950],[300,1300],[250,700]];
+let p,shards,mobs,parts,keys={},cam={x:0,y:0},t=0,state='title',stage=0,started=0,elapsed=0,chest,chestOpen,seen;
+function reset(){
+ p={x:400,y:300,hp:100,gold:0,shards:0,stamina:100,face:1,hurt:0};
+ shards=shardSpots.map(s=>({x:s[0],y:s[1],got:false}));
+ mobs=[];for(let i=0;i<10;i++)mobs.push({x:rr(800,2300),y:rr(150,1500),hp:30,ph:rnd()*7});
+ parts=[];stage=0;chest={x:1780,y:980};chestOpen=false;seen=new Set();elapsed=0;started=performance.now();
+ say('Mira is waiting by the village houses. Walk to her and press E.');
+}
+function say(s){msgEl.textContent=s;}
+function objective(){
+ if(stage===0)return{x:npcs[0].x,y:npcs[0].y,label:'Talk to Mira in the village'};
+ if(stage===1)return{x:nearestShard().x,y:nearestShard().y,label:'Collect echo shards: '+p.shards+'/5'};
+ if(stage===2)return{x:chest.x,y:chest.y,label:'Open the lake chest (east shore)'};
+ if(stage===3)return{x:nearestShard().x,y:nearestShard().y,label:'Collect every shard: '+p.shards+'/12'};
+ return{x:npcs[0].x,y:npcs[0].y,label:'Return to Mira'};
+}
+function nearestShard(){
+ let best=null,bd=1e18;
+ for(const s of shards){if(s.got)continue;const d=(s.x-p.x)**2+(s.y-p.y)**2;if(d<bd){bd=d;best=s;}}
+ return best||npcs[0];
+}
+function burst(px,py,c){for(let i=0;i<22;i++)parts.push({x:px,y:py,vx:rr(-2.4,2.4),vy:rr(-2.4,2.4),life:34,c});}
+let audio=null;
+function beep(f){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+ const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.05;
+ o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.stop(audio.currentTime+.2);}catch(e){}}
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();keys[k]=1;
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ if(state==='title'&&(k==='enter'||k===' ')){state='play';started=performance.now();}
+ else if(k==='p'&&state==='play'){state='pause';say('Paused. Press P to continue.');}
+ else if(k==='p'&&state==='pause'){state='play';say('');}
+ else if(k==='r'){reset();state='play';}
+ else if(k==='e'&&state==='play')interact();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+cv.addEventListener('click',()=>{if(state==='title'){state='play';started=performance.now();}});
+// Touch: drag to move toward the touch point.
+let touch=null;
+cv.addEventListener('touchstart',e=>{touch=e.touches[0];if(state==='title')state='play';},{passive:true});
+cv.addEventListener('touchmove',e=>{touch=e.touches[0];},{passive:true});
+cv.addEventListener('touchend',()=>touch=null);
+function interact(){
+ for(const n of npcs){
+  if(Math.hypot(p.x-n.x,p.y-n.y)<56){
+   const line=n.lines[Math.min(stage,n.lines.length-1)];
+   say(n.name+': "'+line+'"');beep(520);
+   if(n.name==='Mira'&&stage===0){stage=1;say('Mira: "Five shards first. Follow the gold arrow."');}
+   else if(n.name==='Mira'&&stage===4){state='win';beep(880);
+    say('Mira rings the mended bell. The vale echoes again — you win in '+fmt(elapsed)+' with '+p.gold+' gold. Press R to play again.');}
+   return;
+  }
+ }
+ if(stage===2&&Math.hypot(p.x-chest.x,p.y-chest.y)<56&&!chestOpen){
+  chestOpen=true;p.gold+=100;stage=3;burst(chest.x,chest.y,'#ffe066');beep(760);
+  say('The chest holds 100 gold and a map: 7 shards remain, marked on your minimap.');return;
+ }
+ for(const s of shards){
+  if(!s.got&&Math.hypot(p.x-s.x,p.y-s.y)<38){
+   s.got=true;p.shards++;p.gold+=10;burst(s.x,s.y,'#ffe066');beep(660+p.shards*30);
+   say('Echo shard '+p.shards+'/12 collected. (+10 gold)');
+   if(stage===1&&p.shards>=5){stage=2;say('Five shards! Mira\'s hint: the lake chest, east shore. Follow the arrow.');}
+   else if(stage===3&&p.shards>=12){stage=4;say('All 12 shards! Return to Mira in the village.');}
+   return;
+  }
+ }
+}
+function fmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function step(){
+ t++;
+ if(state==='play'){
+  elapsed=performance.now()-started;
+  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+  let dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  if(touch){const r=cv.getBoundingClientRect();
+   const tx=(touch.clientX-r.left)/r.width*960-480,ty=(touch.clientY-r.top)/r.height*600-300;
+   const m=Math.hypot(tx,ty);if(m>24){dx=tx/m;dy=ty/m;}}
+  const inLake=Math.hypot((p.x-1500)/320,(p.y-900)/180)<1;
+  const sprint=(keys.shift&&p.stamina>1&&(dx||dy));
+  let sp=sprint?5.2:3.1;if(inLake)sp*=.55;
+  if(sprint)p.stamina=Math.max(0,p.stamina-.7);else p.stamina=Math.min(100,p.stamina+.45);
+  const m=Math.hypot(dx,dy)||1;
+  if(dx||dy){p.x+=dx/m*sp;p.y+=dy/m*sp;if(dx)p.face=dx>0?1:-1;}
+  p.x=Math.max(24,Math.min(W-24,p.x));p.y=Math.max(24,Math.min(H-24,p.y));
+  if(p.hurt>0)p.hurt--;
+  for(const s of shards)if(!s.got&&Math.hypot(p.x-s.x,p.y-s.y)<340)seen.add(s);
+  for(const mb of mobs){
+   const d=Math.hypot(p.x-mb.x,p.y-mb.y);
+   if(d<260&&d>1){mb.x+=(p.x-mb.x)/d*1.15;mb.y+=(p.y-mb.y)/d*1.15;}
+   else{mb.x+=Math.sin(t/50+mb.ph)*.6;mb.y+=Math.cos(t/60+mb.ph)*.6;}
+   if(d<30&&p.hurt===0){p.hp-=12;p.hurt=50;burst(p.x,p.y,'#e74c3c');beep(180);
+    say('A red wisp singes you! HP '+Math.max(0,p.hp)+'. Sprint away (Shift).');
+    if(p.hp<=0){p.hp=100;p.x=400;p.y=300;say('You wake in the village. Your shards are safe.');}}
+  }
+  for(const q of parts){q.x+=q.vx;q.y+=q.vy;q.life--;}
+  parts=parts.filter(q=>q.life>0);
+ }
+ cam.x=Math.max(0,Math.min(W-960,p.x-480));cam.y=Math.max(0,Math.min(H-600,p.y-300));
+ draw();
+ requestAnimationFrame(step);
+}
+function draw(){
+ const day=.5+.5*Math.sin(t/3600); // slow day/night
+ x.fillStyle='#87b56b';x.fillRect(0,0,960,600);
+ // meadow patches, path, river, lake
+ x.fillStyle='#7aa95e';
+ for(let i=0;i<14;i++)x.fillRect(((i*373)%W)-cam.x,((i*529)%H)-cam.y,260,150);
+ x.fillStyle='#c2b280';x.fillRect(0,780-cam.y,W,60);x.fillRect(460-cam.x,0,56,H);
+ x.strokeStyle='#5dade2';x.lineWidth=34;x.beginPath();
+ x.moveTo(1050-cam.x,-20-cam.y);x.bezierCurveTo(900-cam.x,500-cam.y,1250-cam.x,1000-cam.y,1080-cam.x,H+20-cam.y);x.stroke();
+ x.fillStyle='#4a90d9';x.beginPath();x.ellipse(1500-cam.x,900-cam.y,320,180,0,0,7);x.fill();
+ x.fillStyle='#aed6f1';x.beginPath();x.ellipse(1420-cam.x,850-cam.y,150,60,-.4,0,7);x.fill();
+ for(const f of flowers){x.fillStyle=f.c;x.fillRect(f.x-cam.x,f.y-cam.y,3,3);}
+ for(const h of houses){
+  x.fillStyle='#f5deb3';x.fillRect(h.x-cam.x-42,h.y-cam.y-30,84,62);
+  x.fillStyle=h.c;x.beginPath();x.moveTo(h.x-cam.x-52,h.y-cam.y-30);x.lineTo(h.x-cam.x,h.y-cam.y-72);x.lineTo(h.x-cam.x+52,h.y-cam.y-30);x.fill();
+  x.fillStyle='#5a3a1a';x.fillRect(h.x-cam.x-10,h.y-cam.y+2,20,30);
+  x.fillStyle='#ffe9a8';x.fillRect(h.x-cam.x-32,h.y-cam.y-14,16,16);x.fillRect(h.x-cam.x+18,h.y-cam.y-14,16,16);
+ }
+ // chest
+ x.fillStyle=chestOpen?'#8a6d3b':'#b8860b';x.fillRect(chest.x-cam.x-18,chest.y-cam.y-12,36,24);
+ x.fillStyle='#5a3a1a';x.fillRect(chest.x-cam.x-3,chest.y-cam.y-12,6,24);
+ if(stage===2&&!chestOpen){x.fillStyle='#ffe066';x.font='bold 20px sans-serif';x.fillText('!',chest.x-cam.x-3,chest.y-cam.y-24);}
+ for(const tr of trees){
+  if(tr.x<cam.x-60||tr.x>cam.x+1020||tr.y<cam.y-80||tr.y>cam.y+680)continue;
+  x.fillStyle='#5a3a1a';x.fillRect(tr.x-cam.x-3*tr.s,tr.y-cam.y,6*tr.s,20*tr.s);
+  x.fillStyle='#2d6a2d';x.beginPath();x.arc(tr.x-cam.x,tr.y-cam.y-12*tr.s,18*tr.s,0,7);x.fill();
+  x.fillStyle='#3e8e41';x.beginPath();x.arc(tr.x-cam.x-7*tr.s,tr.y-cam.y-20*tr.s,11*tr.s,0,7);x.fill();
+ }
+ for(const r of rocks){x.fillStyle='#888';x.beginPath();x.arc(r.x-cam.x,r.y-cam.y,12*r.s,0,7);x.fill();
+  x.fillStyle='#aaa';x.beginPath();x.arc(r.x-cam.x-4,r.y-cam.y-4,6*r.s,0,7);x.fill();}
+ for(const s of shards)if(!s.got){
+  const pulse=1+.18*Math.sin(t/9+s.x);
+  x.save();x.translate(s.x-cam.x,s.y-cam.y+Math.sin(t/14+s.x)*4);x.rotate(t/24);x.scale(pulse,pulse);
+  x.fillStyle='#ffe066';x.fillRect(-8,-8,16,16);x.fillStyle='#fff3b0';x.fillRect(-4,-4,8,8);x.restore();
+ }
+ for(const n of npcs){
+  x.fillStyle='#7d3c98';x.beginPath();x.arc(n.x-cam.x,n.y-cam.y+8,13,0,7);x.fill();
+  x.fillStyle='#ffcc99';x.beginPath();x.arc(n.x-cam.x,n.y-cam.y-8,9,0,7);x.fill();
+  x.fillStyle='#fff';x.font='13px sans-serif';x.fillText(n.name,n.x-cam.x-14,n.y-cam.y-24);
+  if(Math.hypot(p.x-n.x,p.y-n.y)<56){x.fillStyle='#ffe066';x.font='bold 15px sans-serif';
+   x.fillText('E: talk',n.x-cam.x-22,n.y-cam.y+38);}
+ }
+ for(const mb of mobs){
+  x.fillStyle='#a33';x.beginPath();x.arc(mb.x-cam.x,mb.y-cam.y+Math.sin(t/8+mb.ph)*3,13,0,7);x.fill();
+  x.fillStyle='#fff';x.fillRect(mb.x-cam.x-6,mb.y-cam.y-3,4,4);x.fillRect(mb.x-cam.x+3,mb.y-cam.y-3,4,4);
+ }
+ for(const q of parts){x.globalAlpha=q.life/34;x.fillStyle=q.c;x.fillRect(q.x-cam.x,q.y-cam.y,4,4);}
+ x.globalAlpha=1;
+ // player (screen-centred unless camera clamped)
+ const px=p.x-cam.x,py=p.y-cam.y;
+ if(!(p.hurt>0&&t%8<4)){
+  x.fillStyle='#2244aa';x.beginPath();x.arc(px,py+6,15,0,7);x.fill();
+  x.fillStyle='#ffcc99';x.beginPath();x.arc(px,py-9,9,0,7);x.fill();
+  x.fillStyle='#f39c12';x.fillRect(px-10,py-19,20,5); // hat brim
+ }
+ // objective arrow
+ if(state==='play'){
+  const o=objective(),ang=Math.atan2(o.y-p.y,o.x-p.x),dist=Math.round(Math.hypot(o.x-p.x,o.y-p.y));
+  x.save();x.translate(px,py-44);x.rotate(ang);x.fillStyle='#ffe066';
+  x.beginPath();x.moveTo(14,0);x.lineTo(-6,-7);x.lineTo(-6,7);x.fill();x.restore();
+  x.fillStyle='#fff';x.font='12px sans-serif';x.fillText(dist+'m',px-14,py-56);
+  questEl.textContent='Quest: '+o.label;
+ }
+ // night tint + minimap
+ if(day<.45){x.fillStyle='rgba(10,10,60,'+(0.45-day)*.8+')';x.fillRect(0,0,960,600);}
+ const mw=192,mh=128,mx=960-mw-12,my=12;
+ x.fillStyle='#000a';x.fillRect(mx-4,my-4,mw+8,mh+8);
+ x.fillStyle='#87b56b';x.fillRect(mx,my,mw,mh);
+ x.fillStyle='#4a90d9';x.beginPath();x.ellipse(mx+1500/W*mw,my+900/H*mh,26,14,0,0,7);x.fill();
+ x.fillStyle='#ffe066';
+ for(const s of shards)if(!s.got&&(seen.has(s)||stage>=3))x.fillRect(mx+s.x/W*mw-2,my+s.y/H*mh-2,4,4);
+ x.fillStyle='#fff';for(const n of npcs)x.fillRect(mx+n.x/W*mw-2,my+n.y/H*mh-2,4,4);
+ x.fillStyle='#2244aa';x.beginPath();x.arc(mx+p.x/W*mw,my+p.y/H*mh,4,0,7);x.fill();
+ x.strokeStyle='#fff';x.strokeRect(mx+cam.x/W*mw,my+cam.y/H*mh,960/W*mw,600/H*mh);
+ info.textContent='HP '+Math.max(0,p.hp)+' · Gold '+p.gold+' · Shards '+p.shards+'/12 · Stamina '+
+  Math.round(p.stamina)+' · Time '+fmt(elapsed)+' · Pos '+Math.round(p.x)+','+Math.round(p.y);
+ if(state==='title'||state==='win'||state==='pause'){
+  x.fillStyle='rgba(5,8,25,.72)';x.fillRect(0,0,960,600);
+  x.fillStyle='#ffe066';x.font='bold 46px sans-serif';x.textAlign='center';
+  x.fillText(state==='win'?'The Bell Rings Again':state==='pause'?'Paused':'Vale of Echoes',480,240);
+  x.fillStyle='#fff';x.font='18px sans-serif';
+  const lines=state==='title'
+   ?['An open vale: village, pine woods, river and lake.','Talk to Mira, gather 12 echo shards, open the lake chest.','WASD/arrows move · Shift sprint · E interact · P pause · R restart','Press Enter or click to begin']
+   :state==='win'?['All 12 shards gathered in '+fmt(elapsed)+'. Gold: '+p.gold,'Press R to play again']
+   :['Press P to continue'];
+  lines.forEach((l,i)=>x.fillText(l,480,292+i*30));
+  x.textAlign='left';
+ }
+}
+reset();state='title';say('Press Enter or click to begin');
+requestAnimationFrame(step);
 </script></body></html>
